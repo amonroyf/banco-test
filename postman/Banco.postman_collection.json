@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "Banco Test · cliente-persona & cuenta-movimiento",
+    "description": "Colección completa de la prueba técnica: clientes, cuentas, movimientos y reportes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "clientes",
+      "item": [
+        {
+          "name": "POST · Crear cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificacion\": 1700000001,\n  \"clienteId\": 1,\n  \"nombre\": \"José Lema\",\n  \"genero\": \"M\",\n  \"edad\": 30,\n  \"direccion\": \"Otavalo\",\n  \"telefono\": \"098254185\",\n  \"contrasena\": \"1234\",\n  \"estado\": true\n}"
+            },
+            "url": "http://localhost:8081/api/clientes"
+          }
+        },
+        {
+          "name": "GET · Listar clientes",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8081/api/clientes"
+          }
+        },
+        {
+          "name": "GET · Obtener cliente",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8081/api/clientes/1"
+          }
+        },
+        {
+          "name": "PUT · Actualizar cliente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificacion\": 1700000001,\n  \"clienteId\": 1,\n  \"nombre\": \"José Lema Actualizado\",\n  \"genero\": \"M\",\n  \"edad\": 31,\n  \"direccion\": \"Otavalo\",\n  \"telefono\": \"098254185\",\n  \"contrasena\": \"1234\",\n  \"estado\": true\n}"
+            },
+            "url": "http://localhost:8081/api/clientes/1"
+          }
+        },
+        {
+          "name": "PATCH · Cambiar estado",
+          "request": {
+            "method": "PATCH",
+            "url": "http://localhost:8081/api/clientes/1/estado?estado=false"
+          }
+        },
+        {
+          "name": "DELETE · Eliminar cliente",
+          "request": {
+            "method": "DELETE",
+            "url": "http://localhost:8081/api/clientes/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cuentas",
+      "item": [
+        {
+          "name": "POST · Crear cuenta",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": 585545,\n  \"tipoCuenta\": \"CORRIENTE\",\n  \"saldoInicial\": 1000,\n  \"estado\": true,\n  \"clienteId\": 1\n}"
+            },
+            "url": "http://localhost:8082/api/cuentas"
+          }
+        },
+        {
+          "name": "GET · Listar cuentas de un cliente",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/api/cuentas?clienteId=1"
+          }
+        },
+        {
+          "name": "GET · Cuenta",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/api/cuentas/225487"
+          }
+        },
+        {
+          "name": "PUT · Actualizar cuenta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoCuenta\": \"CORRIENTE\",\n  \"saldoInicial\": 100,\n  \"estado\": true,\n  \"clienteId\": 2\n}"
+            },
+            "url": "http://localhost:8082/api/cuentas/225487"
+          }
+        },
+        {
+          "name": "PATCH · Cambiar estado de cuenta",
+          "request": {
+            "method": "PATCH",
+            "url": "http://localhost:8082/api/cuentas/225487/estado?estado=true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "movimientos",
+      "item": [
+        {
+          "name": "POST · Retiro 575 (cuenta 478758)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": 478758,\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 575\n}"
+            },
+            "url": "http://localhost:8082/api/movimientos"
+          }
+        },
+        {
+          "name": "POST · Depósito 600 (cuenta 225487)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": 225487,\n  \"tipoMovimiento\": \"DEPOSITO\",\n  \"valor\": 600\n}"
+            },
+            "url": "http://localhost:8082/api/movimientos"
+          }
+        },
+        {
+          "name": "POST · Retiro 540 (cuenta 496825) — debe quedar en 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": 496825,\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 540\n}"
+            },
+            "url": "http://localhost:8082/api/movimientos"
+          }
+        },
+        {
+          "name": "POST · Saldo no disponible (cuenta 495878, retiro 10)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": 495878,\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 10\n}"
+            },
+            "url": "http://localhost:8082/api/movimientos"
+          }
+        },
+        {
+          "name": "GET · Listar movimientos de una cuenta",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/api/movimientos?numeroCuenta=478758"
+          }
+        },
+        {
+          "name": "PUT · Actualizar movimiento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": 478758,\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 500\n}"
+            },
+            "url": "http://localhost:8082/api/movimientos/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reportes",
+      "item": [
+        {
+          "name": "GET · Reporte estado de cuenta",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8082/api/reportes?fechaInicio=2022-02-01&fechaFin=2022-02-28&clienteId=2"
+          }
+        }
+      ]
+    }
+  ]
+}
