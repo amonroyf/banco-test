@@ -47,13 +47,7 @@ public class ClienteService implements ClienteUseCase {
     @Transactional
     public Cliente actualizar(Long clienteId, Cliente cambios) {
         Cliente actual = obtener(clienteId);
-        actual.setNombre(cambios.getNombre());
-        actual.setGenero(cambios.getGenero());
-        actual.setEdad(cambios.getEdad());
-        actual.setDireccion(cambios.getDireccion());
-        actual.setTelefono(cambios.getTelefono());
-        actual.setContrasena(cambios.getContrasena());
-        actual.setEstado(cambios.getEstado());
+        actual.actualizarDatos(cambios);
         actual.validarDatos();
         Cliente saved = repository.save(actual);
         publisher.publicarClienteActualizado(saved);

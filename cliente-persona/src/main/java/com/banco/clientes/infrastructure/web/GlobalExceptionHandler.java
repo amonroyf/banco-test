@@ -17,14 +17,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ClienteNotFoundException.class)
     public ResponseEntity<ApiError> notFound(ClienteNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new ApiError("CLIENTE_NO_ENCONTRADO", ex.getMessage(), LocalDateTime.now()));
+        return error(HttpStatus.NOT_FOUND, "CLIENTE_NO_ENCONTRADO", ex.getMessage());
     }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> business(BusinessException ex) {
-        return ResponseEntity.badRequest()
-                .body(new ApiError("REGLA_NEGOCIO", ex.getMessage(), LocalDateTime.now()));
+        return error(HttpStatus.BAD_REQUEST, "REGLA_NEGOCIO", ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -32,13 +30,15 @@ public class GlobalExceptionHandler {
         String msg = ex.getBindingResult().getFieldErrors().stream()
                 .map(e -> e.getField() + ": " + e.getDefaultMessage())
                 .collect(Collectors.joining("; "));
-        return ResponseEntity.badRequest()
-                .body(new ApiError("VALIDACION", msg, LocalDateTime.now()));
+        return error(HttpStatus.BAD_REQUEST, "VALIDACION", msg);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiError> illegal(IllegalArgumentException ex) {
-        return ResponseEntity.badRequest()
-                .body(new ApiError("ARGUMENTO_INVALIDO", ex.getMessage(), LocalDateTime.now()));
+        return error(HttpStatus.BAD_REQUEST, "ARGUMENTO_INVALIDO", ex.getMessage());
+    }
+
+    private ResponseEntity<ApiError> error(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(new ApiError(code, message, LocalDateTime.now()));
     }
 }

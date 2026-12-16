@@ -39,15 +39,21 @@ public class Cliente extends Persona {
             throw new IllegalArgumentException("La contraseña es obligatoria");
     }
 
+    public void actualizarDatos(Cliente cambios) {
+        setNombre(cambios.getNombre());
+        setGenero(cambios.getGenero());
+        setEdad(cambios.getEdad());
+        setDireccion(cambios.getDireccion());
+        setTelefono(cambios.getTelefono());
+        this.contrasena = cambios.getContrasena();
+        this.estado = cambios.getEstado();
+    }
+
     public void activar() {
         this.estado = Boolean.TRUE;
     }
 
     public void desactivar() {
         this.estado = Boolean.FALSE;
-    }
-
-    public boolean estaActivo() {
-        return Boolean.TRUE.equals(estado);
     }
 }

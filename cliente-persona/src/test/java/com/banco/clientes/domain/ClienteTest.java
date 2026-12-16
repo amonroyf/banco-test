@@ -53,8 +53,8 @@ class ClienteTest {
     void activarYDesactivar_cambiaEstado() {
         Cliente c = clienteValido();
         c.desactivar();
-        assertFalse(c.estaActivo());
+        assertFalse(c.getEstado());
         c.activar();
-        assertTrue(c.estaActivo());
+        assertTrue(c.getEstado());
     }
 }

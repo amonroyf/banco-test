@@ -27,13 +27,8 @@ public class MovimientoService implements MovimientoUseCase {
     @Override
     @Transactional
     public Movimiento registrar(Long numeroCuenta, TipoMovimiento tipo, BigDecimal valor) {
-        if (tipo == null)
-            throw new IllegalArgumentException("El tipoMovimiento es obligatorio");
-        if (valor == null)
-            throw new IllegalArgumentException("El valor es obligatorio");
-
-        Cuenta cuenta = cuentaRepo.findByNumero(numeroCuenta)
-                .orElseThrow(() -> new CuentaNotFoundException(numeroCuenta));
+        validarDatos(tipo, valor);
+        Cuenta cuenta = buscarCuenta(numeroCuenta);
 
         BigDecimal abs = valor.abs();
         BigDecimal nuevoSaldo;
@@ -76,15 +71,10 @@ public class MovimientoService implements MovimientoUseCase {
     @Override
     @Transactional
     public Movimiento actualizar(Long id, TipoMovimiento tipo, BigDecimal valor) {
-        if (tipo == null)
-            throw new IllegalArgumentException("El tipoMovimiento es obligatorio");
-        if (valor == null)
-            throw new IllegalArgumentException("El valor es obligatorio");
-
+        validarDatos(tipo, valor);
         Movimiento mov = movRepo.findById(id)
                 .orElseThrow(() -> new MovimientoNotFoundException(id));
-        Cuenta cuenta = cuentaRepo.findByNumero(mov.getNumeroCuenta())
-                .orElseThrow(() -> new CuentaNotFoundException(mov.getNumeroCuenta()));
+        Cuenta cuenta = buscarCuenta(mov.getNumeroCuenta());
 
         // Revertir el efecto del movimiento anterior y aplicar el nuevo.
         BigDecimal deltaAnterior = firma(mov.getTipoMovimiento(), mov.getValor().abs());
@@ -103,6 +93,18 @@ public class MovimientoService implements MovimientoUseCase {
         mov.setValor(nuevoDelta);
         mov.setSaldo(nuevoSaldo);
         return movRepo.save(mov);
+    }
+
+    private void validarDatos(TipoMovimiento tipo, BigDecimal valor) {
+        if (tipo == null)
+            throw new IllegalArgumentException("El tipoMovimiento es obligatorio");
+        if (valor == null)
+            throw new IllegalArgumentException("El valor es obligatorio");
+    }
+
+    private Cuenta buscarCuenta(Long numeroCuenta) {
+        return cuentaRepo.findByNumero(numeroCuenta)
+                .orElseThrow(() -> new CuentaNotFoundException(numeroCuenta));
     }
 
     private BigDecimal firma(TipoMovimiento tipo, BigDecimal abs) {

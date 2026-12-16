@@ -25,16 +25,10 @@ public class CuentaService implements CuentaUseCase {
     public Cuenta crear(Cuenta cuenta) {
         if (cuenta.getNumeroCuenta() == null)
             throw new IllegalArgumentException("El numeroCuenta es obligatorio");
-        if (cuenta.getTipoCuenta() == null)
-            throw new IllegalArgumentException("El tipoCuenta es obligatorio");
-        if (cuenta.getSaldoInicial() == null)
-            throw new IllegalArgumentException("El saldoInicial es obligatorio");
-        if (cuenta.getClienteId() == null)
-            throw new IllegalArgumentException("El clienteId es obligatorio");
+        validarDatos(cuenta);
         if (cuentaRepo.existsByNumero(cuenta.getNumeroCuenta()))
             throw new BusinessException("La cuenta ya existe");
-        snapshotRepo.findById(cuenta.getClienteId())
-                .orElseThrow(() -> new ClienteSnapshotNotFoundException(cuenta.getClienteId()));
+        exigirClienteSincronizado(cuenta.getClienteId());
 
         // saldoActual es el saldo operativo de la cuenta. Empieza igual al saldo inicial.
         cuenta.setSaldoActual(cuenta.getSaldoInicial());
@@ -60,15 +54,8 @@ public class CuentaService implements CuentaUseCase {
     @Transactional
     public Cuenta actualizar(Long numeroCuenta, Cuenta cambios) {
         Cuenta actual = obtener(numeroCuenta);
-        if (cambios.getTipoCuenta() == null)
-            throw new IllegalArgumentException("El tipoCuenta es obligatorio");
-        if (cambios.getSaldoInicial() == null)
-            throw new IllegalArgumentException("El saldoInicial es obligatorio");
-        if (cambios.getClienteId() == null)
-            throw new IllegalArgumentException("El clienteId es obligatorio");
-
-        snapshotRepo.findById(cambios.getClienteId())
-                .orElseThrow(() -> new ClienteSnapshotNotFoundException(cambios.getClienteId()));
+        validarDatos(cambios);
+        exigirClienteSincronizado(cambios.getClienteId());
 
         actual.setTipoCuenta(cambios.getTipoCuenta());
         actual.setSaldoInicial(cambios.getSaldoInicial());
@@ -85,4 +72,17 @@ public class CuentaService implements CuentaUseCase {
         return cuentaRepo.save(cuenta);
     }
 
+    private void validarDatos(Cuenta cuenta) {
+        if (cuenta.getTipoCuenta() == null)
+            throw new IllegalArgumentException("El tipoCuenta es obligatorio");
+        if (cuenta.getSaldoInicial() == null)
+            throw new IllegalArgumentException("El saldoInicial es obligatorio");
+        if (cuenta.getClienteId() == null)
+            throw new IllegalArgumentException("El clienteId es obligatorio");
+    }
+
+    private void exigirClienteSincronizado(Long clienteId) {
+        snapshotRepo.findById(clienteId)
+                .orElseThrow(() -> new ClienteSnapshotNotFoundException(clienteId));
+    }
 }

@@ -5,6 +5,7 @@ import com.banco.cuentas.application.dto.MovimientoReporte;
 import com.banco.cuentas.application.dto.ReporteResponse;
 import com.banco.cuentas.domain.exception.ClienteSnapshotNotFoundException;
 import com.banco.cuentas.domain.model.ClienteSnapshot;
+import com.banco.cuentas.domain.model.Cuenta;
 import com.banco.cuentas.domain.port.in.ReporteUseCase;
 import com.banco.cuentas.domain.port.out.ClienteSnapshotRepositoryPort;
 import com.banco.cuentas.domain.port.out.CuentaRepositoryPort;
@@ -31,24 +32,24 @@ public class ReporteService implements ReporteUseCase {
                 .orElseThrow(() -> new ClienteSnapshotNotFoundException(clienteId));
 
         List<CuentaReporte> cuentas = cuentaRepo.findByClienteId(clienteId).stream()
-                .map(c -> {
-                    List<MovimientoReporte> movs = movRepo
-                            .findByNumeroCuentaAndFechaBetween(
-                                    c.getNumeroCuenta(),
-                                    inicio.atStartOfDay(),
-                                    fin.atTime(23, 59, 59))
-                            .stream()
-                            .map(m -> new MovimientoReporte(
-                                    m.getFecha(), m.getTipoMovimiento().name(),
-                                    m.getValor(), m.getSaldo()))
-                            .toList();
-                    return new CuentaReporte(
-                            c.getNumeroCuenta(), c.getTipoCuenta().name(),
-                            c.getSaldoInicial(), c.getSaldoActual(), c.getEstado(), movs);
-                })
+                .map(c -> aCuentaReporte(c, inicio, fin))
                 .toList();
 
         return new ReporteResponse(cli.getClienteId(), cli.getNombre(),
                 inicio, fin, cuentas);
+    }
+
+    private CuentaReporte aCuentaReporte(Cuenta c, LocalDate inicio, LocalDate fin) {
+        List<MovimientoReporte> movs = movRepo
+                .findByNumeroCuentaAndFechaBetween(
+                        c.getNumeroCuenta(), inicio.atStartOfDay(), fin.atTime(23, 59, 59))
+                .stream()
+                .map(m -> new MovimientoReporte(
+                        m.getFecha(), m.getTipoMovimiento().name(),
+                        m.getValor(), m.getSaldo()))
+                .toList();
+        return new CuentaReporte(
+                c.getNumeroCuenta(), c.getTipoCuenta().name(),
+                c.getSaldoInicial(), c.getSaldoActual(), c.getEstado(), movs);
     }
 }

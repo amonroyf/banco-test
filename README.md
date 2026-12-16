@@ -134,9 +134,7 @@ Con Docker (sin Maven local):
     docker run --rm -v "$PWD/cuenta-movimiento:/app" -w /app maven:3.9-eclipse-temurin-17 mvn -B test
 
 `ClienteIntegrationTest` y `CuentaMovimientoIntegrationTest` usan MockMvc + H2 en
-modo PostgreSQL (no necesitan Docker levantado). `KarateRunnerTest` está
-`@Disabled` por defecto porque llama al servicio en `:8081`; quítale el
-`@Disabled` con el stack arriba para ejecutarlo.
+modo PostgreSQL (no necesitan Docker levantado).
 
 ## Importar la colección Postman
 
