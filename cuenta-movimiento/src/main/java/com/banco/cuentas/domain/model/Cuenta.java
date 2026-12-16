@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -37,4 +38,10 @@ public class Cuenta {
 
     @Column(name = "cliente_id")
     private Long clienteId;
+
+    // Locking optimista: dos transacciones que leen la misma versión no pueden
+    // guardar ambas; la segunda recibe conflicto y reintenta.
+    @Version
+    @Column(name = "version")
+    private Long version;
 }

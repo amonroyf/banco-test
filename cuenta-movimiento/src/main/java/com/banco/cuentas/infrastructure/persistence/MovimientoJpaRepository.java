@@ -11,4 +11,6 @@ public interface MovimientoJpaRepository extends JpaRepository<Movimiento, Long>
 
     List<Movimiento> findByNumeroCuentaAndFechaBetweenOrderByFechaAsc(
             Long numeroCuenta, LocalDateTime inicio, LocalDateTime fin);
+
+    void deleteByNumeroCuenta(Long numeroCuenta);
 }

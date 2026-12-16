@@ -38,4 +38,9 @@ public class CuentaRepositoryAdapter implements CuentaRepositoryPort {
     public boolean existsByNumero(Long numeroCuenta) {
         return jpa.existsByNumeroCuenta(numeroCuenta);
     }
+
+    @Override
+    public void delete(Cuenta cuenta) {
+        jpa.delete(cuenta);
+    }
 }

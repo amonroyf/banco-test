@@ -6,11 +6,13 @@ import com.banco.cuentas.domain.exception.CuentaNotFoundException;
 import com.banco.cuentas.domain.exception.MovimientoNotFoundException;
 import com.banco.cuentas.domain.exception.SaldoNoDisponibleException;
 import com.banco.cuentas.infrastructure.web.dto.ApiError;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
@@ -41,6 +43,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> business(BusinessException ex) {
         return error(HttpStatus.BAD_REQUEST, "REGLA_NEGOCIO", ex.getMessage());
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> conflicto(OptimisticLockingFailureException ex) {
+        return error(HttpStatus.CONFLICT, "CONFLICTO_CONCURRENCIA",
+                "La cuenta fue modificada por otra transacción; reintente");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> tipoInvalido(MethodArgumentTypeMismatchException ex) {
+        return error(HttpStatus.BAD_REQUEST, "ARGUMENTO_INVALIDO",
+                "Valor inválido para " + ex.getName() + ": " + ex.getValue());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

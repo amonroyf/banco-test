@@ -28,6 +28,11 @@ public class ReporteService implements ReporteUseCase {
     @Override
     @Transactional(readOnly = true)
     public ReporteResponse generar(LocalDate inicio, LocalDate fin, Long clienteId) {
+        if (inicio == null || fin == null)
+            throw new IllegalArgumentException("fechaInicio y fechaFin son obligatorias");
+        if (inicio.isAfter(fin))
+            throw new IllegalArgumentException("La fechaInicio no puede ser posterior a la fechaFin");
+
         ClienteSnapshot cli = snapshotRepo.findById(clienteId)
                 .orElseThrow(() -> new ClienteSnapshotNotFoundException(clienteId));
 

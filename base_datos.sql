@@ -55,7 +55,8 @@ CREATE TABLE cuenta (
     saldo_inicial NUMERIC(19,2) NOT NULL,
     saldo_actual  NUMERIC(19,2) NOT NULL,
     estado        BOOLEAN       NOT NULL DEFAULT TRUE,
-    cliente_id    BIGINT        NOT NULL
+    cliente_id    BIGINT        NOT NULL,
+    version       BIGINT        NOT NULL DEFAULT 0
 );
 
 CREATE TABLE movimiento (

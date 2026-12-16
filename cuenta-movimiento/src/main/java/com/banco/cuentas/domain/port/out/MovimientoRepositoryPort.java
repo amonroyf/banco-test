@@ -18,4 +18,6 @@ public interface MovimientoRepositoryPort {
     List<Movimiento> findByNumeroCuentaAndFechaBetween(Long numeroCuenta,
                                                        LocalDateTime inicio,
                                                        LocalDateTime fin);
+
+    void deleteByNumeroCuenta(Long numeroCuenta);
 }

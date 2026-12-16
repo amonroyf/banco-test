@@ -15,4 +15,6 @@ public interface CuentaRepositoryPort {
     List<Cuenta> findByClienteId(Long clienteId);
 
     boolean existsByNumero(Long numeroCuenta);
+
+    void delete(Cuenta cuenta);
 }

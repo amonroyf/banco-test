@@ -118,8 +118,9 @@ Respuesta JSON:
 | `CLIENTE_NO_SINCRONIZADO`     | 404  | No hay snapshot local del cliente                   |
 | `SALDO_NO_DISPONIBLE`         | 400  | Retiro mayor al saldo actual                        |
 | `REGLA_NEGOCIO`               | 400  | Cliente o cuenta duplicada                          |
+| `CONFLICTO_CONCURRENCIA`      | 409  | Otra transacción modificó la cuenta primero         |
 | `VALIDACION`                  | 400  | Falla la validación del request                     |
-| `ARGUMENTO_INVALIDO`          | 400  | Argumento de dominio inválido                       |
+| `ARGUMENTO_INVALIDO`          | 400  | Argumento inválido (p. ej. `fechaInicio > fechaFin`)|
 
 ## Ejecutar los tests
 
@@ -136,12 +137,58 @@ Con Docker (sin Maven local):
 `ClienteIntegrationTest` y `CuentaMovimientoIntegrationTest` usan MockMvc + H2 en
 modo PostgreSQL (no necesitan Docker levantado).
 
+`CuentaMovimientoIntegrationTest` incluye además pruebas de concurrencia (dos
+retiros simultáneos), del borrado en cascada por evento y del rango inválido.
+
+Salida real de `mvn -B test`:
+
+```
+=== cliente-persona ===
+Running com.banco.clientes.domain.ClienteTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.clientes.domain.ClienteTest
+Running com.banco.clientes.ClienteIntegrationTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.clientes.ClienteIntegrationTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+=== cuenta-movimiento ===
+Running com.banco.cuentas.CuentaMovimientoIntegrationTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.CuentaMovimientoIntegrationTest
+Running com.banco.cuentas.application.MovimientoServiceTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.application.MovimientoServiceTest
+Running com.banco.cuentas.infrastructure.messaging.ClienteEventoConverterTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.infrastructure.messaging.ClienteEventoConverterTest
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
 ## Importar la colección Postman
 
     postman/Banco.postman_collection.json  →  Import en Postman
 
 Incluye todos los requests: clientes (CRUD), cuentas (CRUD parcial), movimientos
 (depósito, retiro, saldo no disponible) y reporte.
+
+## Demo automática (ver todo el flujo)
+
+    ./demo.sh
+
+Es una prueba de humo (smoke test) de punta a punta con 9 pasos (0/8 a 8/8):
+
+0. Ejecuta `mvn test` de ambos microservicios en Docker (F5 y F6).
+1. Reinicia el stack desde cero y espera `/actuator/health` de los dos servicios.
+2. Muestra los datos semilla.
+3. Flujo asíncrono: `404 CLIENTE_NO_SINCRONIZADO` → crear cliente → evento →
+   snapshot → crear cuenta → cuenta duplicada `400 REGLA_NEGOCIO`.
+4. Movimientos: retiro, `400 SALDO_NO_DISPONIBLE` y depósito.
+5. `PUT` cliente y snapshot actualizado por evento.
+6. `PATCH /clientes/{id}/estado?estado=false` propagado por evento.
+7. Reporte correcto, rango inválido `400` y cliente inexistente `404`.
+8. `DELETE` cliente: snapshot, cuentas y movimientos eliminados en cascada;
+   movimiento sobre la cuenta borrada da `404 CUENTA_NO_ENCONTRADA`.
+
+Muestra en pantalla cada request, su respuesta HTTP, el estado del snapshot y de
+la cola. Al terminar deja el stack levantado para inspeccionarlo en Postman o en
+la UI de RabbitMQ.
 
 ## Prueba manual rápida (curl)
 
@@ -176,6 +223,22 @@ Incluye todos los requests: clientes (CRUD), cuentas (CRUD parcial), movimientos
 - **F3 (saldo no disponible)**: excepción de dominio
   `SaldoNoDisponibleException` → HTTP 400 `SALDO_NO_DISPONIBLE`. Es una
   precondición del cliente; 409 sería para conflictos de estado del recurso.
+- **Concurrencia**: `Cuenta` tiene `@Version` (locking optimista). Si dos
+  transacciones leen el mismo saldo y ambas intentan guardar, la segunda falla
+  y responde `409 CONFLICTO_CONCURRENCIA`; el saldo no se corrompe. Hay un test
+  con dos retiros simultáneos que lo verifica.
+- **Borrado de cliente**: `DELETE /api/clientes/{id}` es físico y publica
+  `cliente.eliminado`. El consumidor borra el `cliente_snapshot`, y también las
+  cuentas del cliente y sus movimientos (borrado en cascada), para no dejar
+  cuentas huérfanas que acepten movimientos. Si se necesitara conservar el
+  historial por auditoría, la alternativa es el borrado lógico con
+  `PATCH /api/clientes/{id}/estado?estado=false`, que ya está disponible.
+- **Consistencia eventual**: tras `POST /api/clientes`, el snapshot tarda
+  milisegundos en llegar por RabbitMQ. Si se crea una cuenta justo antes de que
+  llegue el evento, responde `404 CLIENTE_NO_SINCRONIZADO`; el cliente debe
+  reintentar. El demo espera al snapshot solo para mostrar el orden.
+- **Healthchecks**: ambos servicios exponen `/actuator/health` y el
+  `docker-compose.yml` los marca `healthy` con ese endpoint.
 - **Resiliencia**: si el broker no está disponible, el publicador registra el
   error y no rompe el CRUD. El consumidor usa retry configurable
   (`spring.rabbitmq.listener.simple.retry.*`).

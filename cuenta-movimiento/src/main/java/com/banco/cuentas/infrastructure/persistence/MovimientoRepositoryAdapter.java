@@ -41,4 +41,9 @@ public class MovimientoRepositoryAdapter implements MovimientoRepositoryPort {
                                                              LocalDateTime fin) {
         return jpa.findByNumeroCuentaAndFechaBetweenOrderByFechaAsc(numeroCuenta, inicio, fin);
     }
+
+    @Override
+    public void deleteByNumeroCuenta(Long numeroCuenta) {
+        jpa.deleteByNumeroCuenta(numeroCuenta);
+    }
 }
