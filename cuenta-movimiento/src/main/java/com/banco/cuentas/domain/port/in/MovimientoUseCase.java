@@ -7,7 +7,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public interface MovimientoUseCase {
-    Movimiento registrar(Long numeroCuenta, TipoMovimiento tipo, BigDecimal valor);
+    Movimiento registrar(Long numeroCuenta, TipoMovimiento tipo, BigDecimal valor,
+                         String idempotencyKey);
 
     Movimiento obtener(Long id);
 

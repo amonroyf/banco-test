@@ -65,7 +65,8 @@ CREATE TABLE movimiento (
     fecha           TIMESTAMP    NOT NULL,
     tipo_movimiento VARCHAR(20)  NOT NULL CHECK (tipo_movimiento IN ('DEPOSITO','RETIRO')),
     valor           NUMERIC(19,2) NOT NULL,
-    saldo           NUMERIC(19,2) NOT NULL
+    saldo           NUMERIC(19,2) NOT NULL,
+    idempotency_key VARCHAR(100) UNIQUE
 );
 
 INSERT INTO cliente_snapshot(cliente_id, identificacion, nombre, estado, updated_at) VALUES

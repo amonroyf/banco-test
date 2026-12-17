@@ -37,4 +37,9 @@ public class Movimiento {
 
     private BigDecimal valor;
     private BigDecimal saldo;
+
+    // Clave opcional de idempotencia enviada por el cliente en el header
+    // Idempotency-Key. Evita duplicar movimientos por reintentos HTTP.
+    @Column(name = "idempotency_key", unique = true)
+    private String idempotencyKey;
 }

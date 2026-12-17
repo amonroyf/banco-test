@@ -21,17 +21,21 @@ HTTP_STATUS=""
 HTTP_BODY=""
 
 # Muestra el request, el status HTTP y el JSON de respuesta.
+# Uso: http METODO URL [JSON] [HEADER_EXTRA]
 http() {
-  local method=$1 url=$2 data=${3:-}
+  local method=$1 url=$2 data=${3:-} extra=${4:-}
+  local -a args=(-sS --max-time 10 -w $'\n%{http_code}' -X "$method" "$url")
   info "→ $method $url"
-  [ -n "$data" ] && info "  $data"
-  local out
-  if [ -n "$data" ]; then
-    out=$(curl -sS --max-time 10 -w $'\n%{http_code}' -X "$method" "$url" \
-      -H 'Content-Type: application/json' -d "$data")
-  else
-    out=$(curl -sS --max-time 10 -w $'\n%{http_code}' -X "$method" "$url")
+  if [ -n "$extra" ]; then
+    info "  $extra"
+    args+=(-H "$extra")
   fi
+  if [ -n "$data" ]; then
+    info "  $data"
+    args+=(-H 'Content-Type: application/json' -d "$data")
+  fi
+  local out
+  out=$(curl "${args[@]}")
   HTTP_STATUS=$(printf '%s\n' "$out" | tail -n 1)
   HTTP_BODY=$(printf '%s\n' "$out" | sed '$d')
   info "← HTTP $HTTP_STATUS"
@@ -44,39 +48,26 @@ expect() {
   [ "$HTTP_STATUS" = "$1" ] || fail "Se esperaba HTTP $1 y llegó HTTP $HTTP_STATUS"
 }
 
-wait_for() {
-  local name=$1 url=$2
-  printf '  Esperando %-20s' "$name"
-  for _ in $(seq 1 90); do
-    if curl -sf -o /dev/null "$url"; then echo " listo"; return 0; fi
-    printf '.'
-    sleep 2
-  done
-  echo
-  fail "$name no respondió en $url"
-}
-
 # Corre mvn test dentro de la imagen de Maven (no requiere Maven local).
 # Usa una copia temporal para no dejar target/ en el proyecto.
 run_tests() {
-  local module=$1 tmp log
+  local module=$1 tmp log rc=0
   tmp=$(mktemp -d)
   cp -r "$module" "$tmp/$module"
   log="$tmp/mvn.log"
-  if "${DK[@]}" run --rm -v "$tmp/$module:/app" -v banco-m2:/root/.m2 -w /app \
-      maven:3.9-eclipse-temurin-17 mvn -B test >"$log" 2>&1; then
+  "${DK[@]}" run --rm -v "$tmp/$module:/app" -v banco-m2:/root/.m2 -w /app \
+      maven:3.9-eclipse-temurin-17 mvn -B test >"$log" 2>&1 || rc=$?
+  if [ "$rc" -eq 0 ]; then
     grep -E 'Running |Tests run:|BUILD' "$log"
-    "${DK[@]}" run --rm -v "$tmp:/w" --entrypoint sh \
-      maven:3.9-eclipse-temurin-17 -c 'rm -rf /w/*' >/dev/null 2>&1 || true
-    rm -rf "$tmp"
-    ok "Tests de $module OK"
   else
     cat "$log"
-    "${DK[@]}" run --rm -v "$tmp:/w" --entrypoint sh \
-      maven:3.9-eclipse-temurin-17 -c 'rm -rf /w/*' >/dev/null 2>&1 || true
-    rm -rf "$tmp"
-    fail "Fallaron los tests de $module"
   fi
+  # La copia la crea el contenedor como root; se limpia desde dentro.
+  "${DK[@]}" run --rm -v "$tmp:/w" --entrypoint sh \
+    maven:3.9-eclipse-temurin-17 -c 'rm -rf /w/*' >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+  [ "$rc" -eq 0 ] || fail "Fallaron los tests de $module"
+  ok "Tests de $module OK"
 }
 
 sql_cuentas() {
@@ -132,12 +123,11 @@ run_tests cliente-persona
 info "cuenta-movimiento (MovimientoServiceTest, ClienteEventoConverterTest, CuentaMovimientoIntegrationTest):"
 run_tests cuenta-movimiento
 
-step "1/8 · Levantar el stack desde cero (down -v + up --build -d)"
+step "1/8 · Levantar el stack desde cero (down -v + up --build --wait -d)"
 info "Esto borra los datos de la demo anterior y reconstruye las imágenes."
 "${DK[@]}" compose down -v --remove-orphans >/dev/null 2>&1 || true
-"${DK[@]}" compose up --build -d
-wait_for "cliente-persona" "$BASE_CLI/actuator/health"
-wait_for "cuenta-movimiento" "$BASE_CUE/actuator/health"
+# --wait espera a que postgres, rabbitmq y ambos servicios pasen su healthcheck.
+"${DK[@]}" compose up --build --wait -d
 "${DK[@]}" compose ps
 
 step "2/8 · Datos semilla"
@@ -179,11 +169,22 @@ http POST "$BASE_CUE/api/cuentas" \
 expect 400
 printf '%s\n' "$HTTP_BODY" | jq -r '"  code = " + .code'
 
-step "4/8 · Movimientos: retiro, saldo no disponible y depósito"
-info "Retiro de 575 (saldo 1000 → 425):"
+step "4/8 · Movimientos: retiro, idempotencia, saldo no disponible y depósito"
+info "Retiro de 575 con Idempotency-Key (saldo 1000 → 425):"
 http POST "$BASE_CUE/api/movimientos" \
-  '{"numeroCuenta":700100,"tipoMovimiento":"RETIRO","valor":575}'
+  '{"numeroCuenta":700100,"tipoMovimiento":"RETIRO","valor":575}' \
+  'Idempotency-Key: demo-retiro-575'
 expect 201
+
+info "Reintento del mismo retiro con la misma Idempotency-Key (debe fallar con 409):"
+http POST "$BASE_CUE/api/movimientos" \
+  '{"numeroCuenta":700100,"tipoMovimiento":"RETIRO","valor":575}' \
+  'Idempotency-Key: demo-retiro-575'
+expect 409
+printf '%s\n' "$HTTP_BODY" | jq -r '"  code = " + .code'
+info "El saldo no se duplicó; sigue en 425:"
+http GET "$BASE_CUE/api/cuentas/700100"
+expect 200
 
 info "Retiro de 5000 sobre saldo 425 (debe fallar con 400 SALDO_NO_DISPONIBLE):"
 http POST "$BASE_CUE/api/movimientos" \

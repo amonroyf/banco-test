@@ -1,6 +1,7 @@
 package com.banco.cuentas.application;
 
 import com.banco.cuentas.domain.exception.CuentaNotFoundException;
+import com.banco.cuentas.domain.exception.IdempotencyKeyReusedException;
 import com.banco.cuentas.domain.exception.MovimientoNotFoundException;
 import com.banco.cuentas.domain.exception.SaldoNoDisponibleException;
 import com.banco.cuentas.domain.model.Cuenta;
@@ -26,8 +27,14 @@ public class MovimientoService implements MovimientoUseCase {
 
     @Override
     @Transactional
-    public Movimiento registrar(Long numeroCuenta, TipoMovimiento tipo, BigDecimal valor) {
+    public Movimiento registrar(Long numeroCuenta, TipoMovimiento tipo, BigDecimal valor,
+                               String idempotencyKey) {
         validarDatos(tipo, valor);
+        String key = (idempotencyKey == null || idempotencyKey.isBlank())
+                ? null : idempotencyKey.trim();
+        if (key != null && movRepo.findByIdempotencyKey(key).isPresent()) {
+            throw new IdempotencyKeyReusedException(key);
+        }
         Cuenta cuenta = buscarCuenta(numeroCuenta);
 
         BigDecimal abs = valor.abs();
@@ -51,6 +58,7 @@ public class MovimientoService implements MovimientoUseCase {
         mov.setTipoMovimiento(tipo);
         mov.setValor(firma(tipo, abs));                          // signo del movimiento
         mov.setSaldo(nuevoSaldo);
+        mov.setIdempotencyKey(key);
         return movRepo.save(mov);
     }
 

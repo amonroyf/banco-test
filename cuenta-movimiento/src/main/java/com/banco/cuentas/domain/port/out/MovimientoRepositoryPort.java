@@ -11,6 +11,8 @@ public interface MovimientoRepositoryPort {
 
     Optional<Movimiento> findById(Long id);
 
+    Optional<Movimiento> findByIdempotencyKey(String idempotencyKey);
+
     List<Movimiento> findAll();
 
     List<Movimiento> findByNumeroCuenta(Long numeroCuenta);

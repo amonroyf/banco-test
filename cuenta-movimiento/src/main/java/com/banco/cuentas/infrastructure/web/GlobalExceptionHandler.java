@@ -3,9 +3,11 @@ package com.banco.cuentas.infrastructure.web;
 import com.banco.cuentas.domain.exception.BusinessException;
 import com.banco.cuentas.domain.exception.ClienteSnapshotNotFoundException;
 import com.banco.cuentas.domain.exception.CuentaNotFoundException;
+import com.banco.cuentas.domain.exception.IdempotencyKeyReusedException;
 import com.banco.cuentas.domain.exception.MovimientoNotFoundException;
 import com.banco.cuentas.domain.exception.SaldoNoDisponibleException;
 import com.banco.cuentas.infrastructure.web.dto.ApiError;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,6 +51,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> conflicto(OptimisticLockingFailureException ex) {
         return error(HttpStatus.CONFLICT, "CONFLICTO_CONCURRENCIA",
                 "La cuenta fue modificada por otra transacción; reintente");
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    public ResponseEntity<ApiError> idempotencia(IdempotencyKeyReusedException ex) {
+        return error(HttpStatus.CONFLICT, "IDEMPOTENCIA_DUPLICADA", ex.getMessage());
+    }
+
+    // Carrera entre dos requests con la misma Idempotency-Key: el UNIQUE de la
+    // tabla movimiento rechaza el segundo al hacer commit.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> integridad(DataIntegrityViolationException ex) {
+        return error(HttpStatus.CONFLICT, "IDEMPOTENCIA_DUPLICADA",
+                "Movimiento duplicado: la Idempotency-Key ya fue usada");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

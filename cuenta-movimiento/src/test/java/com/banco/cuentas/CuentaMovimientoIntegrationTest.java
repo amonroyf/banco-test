@@ -32,8 +32,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -217,6 +215,35 @@ class CuentaMovimientoIntegrationTest {
     }
 
     @Test
+    void idempotencyKey_repetida_noDuplicaElMovimiento() throws Exception {
+        mvc.perform(post("/api/cuentas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"numeroCuenta":990007,"tipoCuenta":"AHORRO",
+                                 "saldoInicial":100,"estado":true,"clienteId":1}"""))
+                .andExpect(status().isCreated());
+
+        String retiro = """
+                {"numeroCuenta":990007,"tipoMovimiento":"RETIRO","valor":80}""";
+        mvc.perform(post("/api/movimientos")
+                        .header("Idempotency-Key", "retiro-990007-1")
+                        .contentType(MediaType.APPLICATION_JSON).content(retiro))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.saldo").value(20.0));
+
+        // Reintento con la misma clave: se rechaza y el saldo no cambia.
+        mvc.perform(post("/api/movimientos")
+                        .header("Idempotency-Key", "retiro-990007-1")
+                        .contentType(MediaType.APPLICATION_JSON).content(retiro))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCIA_DUPLICADA"));
+
+        assertEquals(1, movRepo.findByNumeroCuenta(990007L).size());
+        assertEquals(0, new BigDecimal("20").compareTo(
+                cuentaRepo.findByNumero(990007L).orElseThrow().getSaldoActual()));
+    }
+
+    @Test
     void retirosConcurrentes_protegenElSaldo() throws Exception {
         mvc.perform(post("/api/cuentas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -230,7 +257,7 @@ class CuentaMovimientoIntegrationTest {
         Callable<Boolean> retiro = () -> {
             barrier.await();
             try {
-                movimientoService.registrar(990005L, TipoMovimiento.RETIRO, new BigDecimal("80"));
+                movimientoService.registrar(990005L, TipoMovimiento.RETIRO, new BigDecimal("80"), null);
                 return true;
             } catch (Exception ex) {
                 return false;
@@ -246,6 +273,5 @@ class CuentaMovimientoIntegrationTest {
         Cuenta cuenta = cuentaRepo.findByNumero(990005L).orElseThrow();
         assertEquals(0, new BigDecimal("20").compareTo(cuenta.getSaldoActual()));
         assertEquals(1, movRepo.findByNumeroCuenta(990005L).size());
-        assertFalse(movRepo.findByNumeroCuenta(990005L).isEmpty());
     }
 }

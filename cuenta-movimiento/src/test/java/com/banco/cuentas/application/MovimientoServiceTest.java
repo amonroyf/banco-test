@@ -54,7 +54,7 @@ class MovimientoServiceTest {
         when(cuentaRepo.findByNumero(478758L)).thenReturn(Optional.of(cuenta));
         prepararGuardado();
 
-        Movimiento mov = service.registrar(478758L, TipoMovimiento.DEPOSITO, new BigDecimal("600"));
+        Movimiento mov = service.registrar(478758L, TipoMovimiento.DEPOSITO, new BigDecimal("600"), null);
 
         assertEquals(0, new BigDecimal("700").compareTo(cuenta.getSaldoActual()));
         assertEquals(0, new BigDecimal("700").compareTo(mov.getSaldo()));
@@ -68,7 +68,7 @@ class MovimientoServiceTest {
         when(cuentaRepo.findByNumero(478758L)).thenReturn(Optional.of(cuenta));
         prepararGuardado();
 
-        Movimiento mov = service.registrar(478758L, TipoMovimiento.RETIRO, new BigDecimal("575"));
+        Movimiento mov = service.registrar(478758L, TipoMovimiento.RETIRO, new BigDecimal("575"), null);
 
         assertEquals(0, new BigDecimal("1425").compareTo(cuenta.getSaldoActual()));
         assertEquals(0, new BigDecimal("-575").compareTo(mov.getValor()));
@@ -81,7 +81,7 @@ class MovimientoServiceTest {
         when(cuentaRepo.findByNumero(478758L)).thenReturn(Optional.of(cuenta));
         prepararGuardado();
 
-        Movimiento mov = service.registrar(478758L, TipoMovimiento.RETIRO, new BigDecimal("540"));
+        Movimiento mov = service.registrar(478758L, TipoMovimiento.RETIRO, new BigDecimal("540"), null);
 
         assertEquals(0, BigDecimal.ZERO.compareTo(mov.getSaldo()));
         assertEquals(0, BigDecimal.ZERO.compareTo(cuenta.getSaldoActual()));
@@ -93,7 +93,7 @@ class MovimientoServiceTest {
         when(cuentaRepo.findByNumero(478758L)).thenReturn(Optional.of(cuenta));
 
         assertThrows(SaldoNoDisponibleException.class,
-                () -> service.registrar(478758L, TipoMovimiento.RETIRO, new BigDecimal("10")));
+                () -> service.registrar(478758L, TipoMovimiento.RETIRO, new BigDecimal("10"), null));
 
         verify(cuentaRepo, never()).save(any());
         verify(movRepo, never()).save(any());

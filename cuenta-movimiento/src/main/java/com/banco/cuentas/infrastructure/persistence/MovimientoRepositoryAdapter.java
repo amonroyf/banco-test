@@ -26,6 +26,11 @@ public class MovimientoRepositoryAdapter implements MovimientoRepositoryPort {
     }
 
     @Override
+    public Optional<Movimiento> findByIdempotencyKey(String idempotencyKey) {
+        return jpa.findByIdempotencyKey(idempotencyKey);
+    }
+
+    @Override
     public List<Movimiento> findAll() {
         return jpa.findAll();
     }

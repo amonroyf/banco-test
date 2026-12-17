@@ -22,7 +22,8 @@ cuenta-movimiento (:8082) ──► cuentas_db  (guarda un snapshot local del cl
 
     docker compose up --build -d
 
-Espera ~30 s a que los healthchecks de `postgres` y `rabbitmq` queden en `healthy`.
+Espera ~30 s a que los cuatro servicios queden en `healthy` (o usa
+`docker compose up --build --wait -d` para que el comando espere solo).
 
 Servicios expuestos:
 
@@ -62,7 +63,7 @@ Postgres (`docker-entrypoint-initdb.d`). Si reinicias limpiando volúmenes
 | GET    | `/api/cuentas/{numeroCuenta}`        | Obtener cuenta                           |
 | PUT    | `/api/cuentas/{numeroCuenta}`        | Actualizar cuenta                        |
 | PATCH  | `/api/cuentas/{numeroCuenta}/estado` | Cambiar estado (`?estado=true/false`)    |
-| POST   | `/api/movimientos`                   | Registrar depósito o retiro (201)        |
+| POST   | `/api/movimientos`                   | Registrar depósito o retiro (201). Acepta header opcional `Idempotency-Key` |
 | GET    | `/api/movimientos`                   | Listar movimientos (`?numeroCuenta=`)    |
 | GET    | `/api/movimientos/{id}`              | Obtener movimiento                       |
 | PUT    | `/api/movimientos/{id}`              | Actualizar movimiento                    |
@@ -119,6 +120,7 @@ Respuesta JSON:
 | `SALDO_NO_DISPONIBLE`         | 400  | Retiro mayor al saldo actual                        |
 | `REGLA_NEGOCIO`               | 400  | Cliente o cuenta duplicada                          |
 | `CONFLICTO_CONCURRENCIA`      | 409  | Otra transacción modificó la cuenta primero         |
+| `IDEMPOTENCIA_DUPLICADA`      | 409  | Se reenvió una `Idempotency-Key` ya usada            |
 | `VALIDACION`                  | 400  | Falla la validación del request                     |
 | `ARGUMENTO_INVALIDO`          | 400  | Argumento inválido (p. ej. `fechaInicio > fechaFin`)|
 
@@ -138,7 +140,14 @@ Con Docker (sin Maven local):
 modo PostgreSQL (no necesitan Docker levantado).
 
 `CuentaMovimientoIntegrationTest` incluye además pruebas de concurrencia (dos
-retiros simultáneos), del borrado en cascada por evento y del rango inválido.
+retiros simultáneos), de idempotencia (`Idempotency-Key` repetida), del borrado
+en cascada por evento y del rango inválido.
+
+| Módulo              | Tests | Fallos |
+|---------------------|-------|--------|
+| `cliente-persona`   | 7     | 0      |
+| `cuenta-movimiento` | 13    | 0      |
+| Total               | 20    | 0      |
 
 Salida real de `mvn -B test`:
 
@@ -152,12 +161,12 @@ Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 === cuenta-movimiento ===
 Running com.banco.cuentas.CuentaMovimientoIntegrationTest
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.CuentaMovimientoIntegrationTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.CuentaMovimientoIntegrationTest
 Running com.banco.cuentas.application.MovimientoServiceTest
 Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.application.MovimientoServiceTest
 Running com.banco.cuentas.infrastructure.messaging.ClienteEventoConverterTest
 Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.banco.cuentas.infrastructure.messaging.ClienteEventoConverterTest
-Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -175,11 +184,14 @@ Incluye todos los requests: clientes (CRUD), cuentas (CRUD parcial), movimientos
 Es una prueba de humo (smoke test) de punta a punta con 9 pasos (0/8 a 8/8):
 
 0. Ejecuta `mvn test` de ambos microservicios en Docker (F5 y F6).
-1. Reinicia el stack desde cero y espera `/actuator/health` de los dos servicios.
+1. Reinicia el stack desde cero con `docker compose up --build --wait -d`; espera
+   a que pasen los healthchecks de Postgres, RabbitMQ y los dos servicios.
 2. Muestra los datos semilla.
 3. Flujo asíncrono: `404 CLIENTE_NO_SINCRONIZADO` → crear cliente → evento →
    snapshot → crear cuenta → cuenta duplicada `400 REGLA_NEGOCIO`.
-4. Movimientos: retiro, `400 SALDO_NO_DISPONIBLE` y depósito.
+4. Movimientos: retiro, reintento con la misma `Idempotency-Key` →
+   `409 IDEMPOTENCIA_DUPLICADA` (el saldo no cambia), `400 SALDO_NO_DISPONIBLE`
+   y depósito.
 5. `PUT` cliente y snapshot actualizado por evento.
 6. `PATCH /clientes/{id}/estado?estado=false` propagado por evento.
 7. Reporte correcto, rango inválido `400` y cliente inexistente `404`.
@@ -189,6 +201,29 @@ Es una prueba de humo (smoke test) de punta a punta con 9 pasos (0/8 a 8/8):
 Muestra en pantalla cada request, su respuesta HTTP, el estado del snapshot y de
 la cola. Al terminar deja el stack levantado para inspeccionarlo en Postman o en
 la UI de RabbitMQ.
+
+Resumen real de una ejecución (recortado):
+
+```
+━━━ 0/8 · Tests unitarios e integración (F5, F6) ━━━
+✓ Tests de cliente-persona OK        (7 tests, 0 fallos)
+✓ Tests de cuenta-movimiento OK      (13 tests, 0 fallos)
+━━━ 1/8 · Levantar el stack desde cero (down -v + up --build --wait -d) ━━━
+... los 4 servicios quedan (healthy)
+━━━ 4/8 · Movimientos: retiro, idempotencia, saldo no disponible y depósito ━━━
+→ POST /api/movimientos  (Idempotency-Key: demo-retiro-575)  ← HTTP 201
+→ POST /api/movimientos  (misma Idempotency-Key)             ← HTTP 409 IDEMPOTENCIA_DUPLICADA
+→ GET  /api/cuentas/700100                                   ← HTTP 200 saldoActual 425.00
+→ POST /api/movimientos  retiro 5000                         ← HTTP 400 SALDO_NO_DISPONIBLE
+→ POST /api/movimientos  depósito 200                        ← HTTP 201 saldo 625.00
+...
+━━━ 8/8 · Eliminar cliente y ver el borrado en cascada por cliente.eliminado ━━━
+→ DELETE /api/clientes/100                                   ← HTTP 204
+✓ snapshot, cuentas y movimientos del cliente 100 eliminados
+→ POST /api/movimientos  cuenta 700100                       ← HTTP 404 CUENTA_NO_ENCONTRADA
+Cola clientes.queue: publicados 4, entregados 4, confirmados 4, pendientes 0, consumidores 1
+✓ Demo terminada sin errores.
+```
 
 ## Prueba manual rápida (curl)
 
@@ -227,12 +262,20 @@ la UI de RabbitMQ.
   transacciones leen el mismo saldo y ambas intentan guardar, la segunda falla
   y responde `409 CONFLICTO_CONCURRENCIA`; el saldo no se corrompe. Hay un test
   con dos retiros simultáneos que lo verifica.
-- **Borrado de cliente**: `DELETE /api/clientes/{id}` es físico y publica
-  `cliente.eliminado`. El consumidor borra el `cliente_snapshot`, y también las
-  cuentas del cliente y sus movimientos (borrado en cascada), para no dejar
-  cuentas huérfanas que acepten movimientos. Si se necesitara conservar el
-  historial por auditoría, la alternativa es el borrado lógico con
-  `PATCH /api/clientes/{id}/estado?estado=false`, que ya está disponible.
+- **Política de borrado**: el `DELETE /api/clientes/{id}` está definido como
+  *hard-delete* para el alcance de esta prueba. Publica `cliente.eliminado` y el
+  consumidor borra en cascada el `cliente_snapshot`, las cuentas del cliente y
+  sus movimientos, para no dejar cuentas huérfanas que sigan aceptando
+  movimientos. El comportamiento es intencional y está comentado en
+  `ClienteEventListener`. En un entorno bancario real se reemplazaría por
+  *soft-delete* (`PATCH /api/clientes/{id}/estado?estado=false`, disponible) o
+  por retención de movimientos por auditoría. La eliminación ocurre en una sola
+  transacción (`@Transactional` en el listener).
+- **Idempotencia**: `POST /api/movimientos` acepta el header opcional
+  `Idempotency-Key`. La clave se guarda en `movimiento.idempotency_key` (columna
+  `UNIQUE`); si se repite, responde `409 IDEMPOTENCIA_DUPLICADA` sin mover el
+  saldo. Sin el header el request funciona igual que antes. Dos requests
+  simultáneos con la misma clave los resuelve la restricción `UNIQUE`.
 - **Consistencia eventual**: tras `POST /api/clientes`, el snapshot tarda
   milisegundos en llegar por RabbitMQ. Si se crea una cuenta justo antes de que
   llegue el evento, responde `404 CLIENTE_NO_SINCRONIZADO`; el cliente debe
