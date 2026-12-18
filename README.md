@@ -175,7 +175,24 @@ BUILD SUCCESS
     postman/Banco.postman_collection.json  →  Import en Postman
 
 Incluye todos los requests: clientes (CRUD), cuentas (CRUD parcial), movimientos
-(depósito, retiro, saldo no disponible) y reporte.
+(depósito, retiro, saldo no disponible, idempotencia) y reporte.
+
+### Demostrar idempotencia con Postman
+
+En la carpeta `movimientos` hay dos requests que usan la misma clave
+`Idempotency-Key: postman-retiro-478758-1` sobre la cuenta 478758 (saldo inicial
+2000 en los datos semilla):
+
+1. **POST · Retiro con Idempotency-Key (primera vez → 201)**: retira 575.
+   Respuesta `201 Created`; el saldo de la cuenta 478758 queda en **1425.00**.
+2. **POST · Reintento con la misma Idempotency-Key (→ 409 IDEMPOTENCIA_DUPLICADA)**:
+   mismo cuerpo y misma clave. Respuesta `409 Conflict` con
+   `code: IDEMPOTENCIA_DUPLICADA`.
+
+Después de los dos requests el saldo de la cuenta 478758 sigue en **1425.00**
+(2000 − 575 una sola vez) y existe un solo movimiento `-575.00`. Ejecútalos en
+ese orden con los datos semilla limpios (`docker compose down -v` y levantar de
+nuevo, o `./demo.sh`).
 
 ## Demo automática (ver todo el flujo)
 
